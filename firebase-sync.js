@@ -1,7 +1,7 @@
 // مزامنة سحابية عبر Firestore — نسخة آمنة للخصوصية
 // - الحالة الكاملة في generator/state: قراءة وكتابة للمشرف المسجّل فقط، وبدون رمز PIN
 // - صفحة الزبون لا تستلم قائمة المشتركين؛ تطلب وثيقة واحدة برقم الهاتف الكامل
-//   من lookup/{phone} (get فقط، بلا list) فلا يمكن سحب كل البيانات دفعة واحدة
+//   من lookup/{sha256(phone)} (get فقط، بلا list) فلا تظهر أرقام الهواتف في المفاتيح
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getFirestore, doc, collection, getDoc, getDocs, onSnapshot, setDoc,
@@ -19,6 +19,13 @@ export function normalizePhone(raw) {
   let d = String(raw || "").replace(/[^0-9]/g, "");
   if (d.startsWith("964") && d.length >= 12) d = "0" + d.slice(3);
   return d;
+}
+
+
+async function lookupId(phone) {
+  const data = new TextEncoder().encode("maher-generator-lookup-v1:" + phone);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function publicSettings(settings) {
@@ -49,7 +56,7 @@ if (!configured) {
   window.CloudLookup = async (rawPhone) => {
     const phone = normalizePhone(rawPhone);
     if (phone.length < 10) return null;
-    const snap = await getDoc(doc(db, "lookup", phone));
+    const snap = await getDoc(doc(db, "lookup", await lookupId(phone)));
     if (!snap.exists()) return null;
     const data = snap.data();
     return data?.payload ? JSON.parse(data.payload) : null;
@@ -112,11 +119,12 @@ if (!configured) {
         for (const sub of cleanState.subscribers || []) {
           const phone = normalizePhone(sub.phone);
           if (phone.length < 10) continue;
-          currentPhones.add(phone);
+          const lid = await lookupId(phone);
+          currentPhones.add(lid);
           const { notes, ...publicSub } = sub;
           const tx = (cleanState.transactions || []).filter((t) => t.subId === sub.id);
           const payload = JSON.stringify({ sub: publicSub, transactions: tx, settings: pub });
-          ops.push((b) => b.set(doc(db, "lookup", phone), { payload, updatedAt: serverTimestamp() }));
+          ops.push((b) => b.set(doc(db, "lookup", lid), { payload, updatedAt: serverTimestamp() }));
         }
         for (const phone of knownLookupPhones) {
           if (!currentPhones.has(phone)) ops.push((b) => b.delete(doc(db, "lookup", phone)));
