@@ -235,6 +235,17 @@
             checkUrlQueryParams();
         });
 
+
+        window.CloudHooks = {
+            getState: () => state,
+            applyCloudState: (newState) => {
+                state = newState;
+                localStorage.setItem(DB_KEY, JSON.stringify(state));
+                applySettings();
+                checkUrlQueryParams();
+            }
+        };
+
         function loadDatabase() {
             const raw = localStorage.getItem(DB_KEY);
             if (raw) {
@@ -460,5 +471,7 @@
             tbody.innerHTML = html;
         }
     </script>
+<script src="firebase-config.js"></script>
+    <script type="module" src="firebase-sync.js"></script>
 </body>
 </html>

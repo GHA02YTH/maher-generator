@@ -691,6 +691,10 @@
                 </div>
 
                 <div class="pt-2 border-t">
+                    <label class="block text-slate-700 mb-1">تسجيل دخول Firebase للمزامنة السحابية</label>
+                    <input type="email" id="cloudEmail" placeholder="بريد المشرف" class="w-full p-2.5 mb-2 bg-slate-50 border border-slate-200 rounded-lg text-sm">
+                    <input type="password" id="cloudPassword" placeholder="كلمة المرور" class="w-full p-2.5 mb-2 bg-slate-50 border border-slate-200 rounded-lg text-sm">
+                    <button type="button" onclick="cloudLogin()" class="w-full py-2 mb-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition">تسجيل الدخول السحابي</button>
                     <label class="block text-slate-700 mb-1">رمز الأمان السري للدخول للإدارة (PIN)</label>
                     <input type="text" id="settingAdminPin" maxlength="10" placeholder="الافتراضي: 1234" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-mono">
                 </div>
@@ -776,6 +780,27 @@
             setDefaultDates();
         });
 
+
+        // جسر المزامنة السحابية
+        window.CloudHooks = {
+            getState: () => state,
+            applyCloudState: (newState) => {
+                state = newState;
+                localStorage.setItem(DB_KEY, JSON.stringify(state));
+                applySettingsToUI();
+                updateStatsAndUI();
+            }
+        };
+        async function cloudLogin() {
+            const email = document.getElementById('cloudEmail').value.trim();
+            const password = document.getElementById('cloudPassword').value;
+            if (!window.CloudSignIn) { alert('Firebase غير مضبوط بعد في firebase-config.js'); return; }
+            try {
+                const who = await window.CloudSignIn(email, password);
+                alert('تم تسجيل الدخول السحابي: ' + who + '\nالتعديلات ستتزامن الآن مع الزبائن.');
+            } catch (e) { alert('فشل تسجيل الدخول: ' + e.message); }
+        }
+
         function checkAdminSession() {
             const isUnlocked = sessionStorage.getItem('admin_unlocked') === 'true';
             const lockModal = document.getElementById('pinLockScreen');
@@ -832,6 +857,7 @@
         function saveDatabase() {
             try {
                 localStorage.setItem(DB_KEY, JSON.stringify(state));
+                if (window.CloudSave) window.CloudSave(state);
             } catch (e) {
                 console.error("Storage error:", e);
             }
@@ -1880,5 +1906,7 @@
             }, 3000);
         }
     </script>
+<script src="firebase-config.js"></script>
+    <script type="module" src="firebase-sync.js"></script>
 </body>
 </html>
