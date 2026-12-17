@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة إدارة ديون المولدة - ماهر</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                        }
+                    },
+                    fontFamily: {
+                        cairo: ['Cairo', 'Segoe UI', 'Tahoma', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- SheetJS for Excel Import/Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        body { font-family: 'Cairo', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: white !important; color: black !important; }
+        }
+        .print-only { display: none; }
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-brand-500 selection:text-white">
+
+    <!-- PIN Login Lock Screen -->
+    <div id="pinLockScreen" class="fixed inset-0 bg-slate-900/90 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl text-center space-y-4">
+            <div class="w-16 h-16 bg-brand-50 text-brand-600 rounded-2xl flex items-center justify-center mx-auto text-2xl border border-brand-100 shadow-sm">
+                <i class="fa-solid fa-lock"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-black text-slate-800">منطقة الإدارة المحمية</h3>
+                <p class="text-xs text-slate-500 mt-1">يرجى إدخال رمز الأمان (PIN) للمتابعة إلى لوحة التحكم</p>
+            </div>
+            <form onsubmit="verifyPin(event)" class="space-y-3">
+                <input type="password" id="pinInput" autofocus maxlength="10" placeholder="أدخل الرمز السري (الافتراضي: 1234)" 
+                    class="w-full text-center tracking-widest text-lg font-mono py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500">
+                <p id="pinErrorMsg" class="hidden text-xs text-red-600 font-bold">الرمز غير صحيح، حاول ثانية</p>
+                <button type="submit" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl transition shadow-md">
+                    دخول لوحة الإدارة
+                </button>
+            </form>
+            <div class="pt-2 border-t text-xs text-slate-400 flex items-center justify-between">
+                <span>الرمز الافتراضي: 1234</span>
+                <a href="customer.html" class="text-brand-600 font-bold hover:underline">الذهاب لواجهة الزبائن</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Navigation Header -->
+    <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 bg-gradient-to-tr from-brand-600 to-emerald-400 rounded-xl flex items-center justify-center text-white shadow-md shadow-brand-500/20">
+                    <i class="fa-solid fa-bolt text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black text-slate-800 tracking-tight flex items-center gap-2">
+                        <span id="appHeaderTitle">مولدة الأمانة</span>
+                        <span class="text-xs font-semibold px-2 py-0.5 bg-brand-100 text-brand-800 rounded-full border border-brand-200">لوحة الإدارة</span>
+                    </h1>
+                    <p class="text-xs text-slate-500" id="appOwnerSubtitle">لوحة تحكم السيد ماهر لمتابعة الاشتراكات والديون</p>
+                </div>
+            </div>
+
+            <!-- Quick Action Header Buttons -->
+            <div class="flex items-center gap-2">
+                <a href="customer.html" target="_blank" class="hidden md:flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold transition border border-slate-200">
+                    <i class="fa-solid fa-users text-brand-600"></i>
+                    <span>بوابة الزبائن</span>
+                </a>
+                <button onclick="openNewSubscriberModal()" class="bg-brand-600 hover:bg-brand-700 text-white px-3.5 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition shadow-sm hover:shadow">
+                    <i class="fa-solid fa-user-plus"></i>
+                    <span class="hidden sm:inline">إضافة مشترك جديد</span>
+                </button>
+                <button onclick="openModal('quickPaymentModal')" class="bg-emerald-50 hover:bg-emerald-100 text-brand-700 border border-brand-200 px-3.5 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition">
+                    <i class="fa-solid fa-money-bill-wave"></i>
+                    <span class="hidden sm:inline">تسجيل دفعة</span>
+                </button>
+                <button onclick="openGenerateMonthModal()" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 rounded-lg text-sm font-bold flex items-center gap-1.5 transition shadow-sm">
+                    <i class="fa-solid fa-calendar-plus"></i>
+                    <span class="hidden md:inline">تسعيرة وتوليد الشهر</span>
+                </button>
+                <button onclick="openModal('settingsModal')" title="الإعدادات" class="p-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
+                <button onclick="lockAdmin()" title="قفل الخروج" class="p-2.5 rounded-lg border border-slate-200 text-red-500 hover:bg-red-50 transition">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- KPI Statistic Cards -->
+        <div class="no-print grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+            <!-- Total Debt Card -->
+            <div class="bg-white p-4 rounded-xl border border-red-100 shadow-sm relative overflow-hidden">
+                <div class="absolute -right-3 -top-3 w-16 h-16 bg-red-50 rounded-full flex items-center justify-center opacity-70">
+                    <i class="fa-solid fa-hand-holding-dollar text-red-400 text-2xl"></i>
+                </div>
+                <span class="text-xs font-bold text-red-600 block mb-1">إجمالي الديون المطلوبة</span>
+                <div class="text-xl sm:text-2xl font-black text-slate-900" id="statTotalDebt">0</div>
+                <span class="text-[11px] text-slate-400 font-medium" id="statDebtCount">0 مشترك عليهم ديون</span>
+            </div>
+
+            <!-- Total Collected Card -->
+            <div class="bg-white p-4 rounded-xl border border-emerald-100 shadow-sm relative overflow-hidden">
+                <div class="absolute -right-3 -top-3 w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center opacity-70">
+                    <i class="fa-solid fa-circle-check text-emerald-400 text-2xl"></i>
+                </div>
+                <span class="text-xs font-bold text-emerald-600 block mb-1">المبالغ المسددة (التحصيل)</span>
+                <div class="text-xl sm:text-2xl font-black text-slate-900" id="statTotalCollected">0</div>
+                <span class="text-[11px] text-slate-400 font-medium" id="statPaymentCount">0 دفعة مسجلة</span>
+            </div>
+
+            <!-- Total Subscribers Card -->
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative overflow-hidden">
+                <div class="absolute -right-3 -top-3 w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center opacity-70">
+                    <i class="fa-solid fa-users text-slate-400 text-2xl"></i>
+                </div>
+                <span class="text-xs font-bold text-slate-500 block mb-1">إجمالي المشتركين</span>
+                <div class="text-xl sm:text-2xl font-black text-slate-900" id="statTotalSubscribers">0</div>
+                <span class="text-[11px] text-emerald-600 font-medium" id="statActiveSubscribers">0 نشط حالياً</span>
+            </div>
+
+            <!-- Total Amperes Card -->
+            <div class="bg-white p-4 rounded-xl border border-blue-100 shadow-sm relative overflow-hidden">
+                <div class="absolute -right-3 -top-3 w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center opacity-70">
+                    <i class="fa-solid fa-plug-circle-bolt text-blue-400 text-2xl"></i>
+                </div>
+                <span class="text-xs font-bold text-blue-600 block mb-1">مجموع الأمبيرات</span>
+                <div class="text-xl sm:text-2xl font-black text-slate-900" id="statTotalAmperes">0</div>
+                <span class="text-[11px] text-slate-400 font-medium">أمبير حمل إجمالي</span>
+            </div>
+
+            <!-- Current Month Ampere Rate Card -->
+            <div class="col-span-2 lg:col-span-1 bg-white p-4 rounded-xl border border-amber-100 shadow-sm relative overflow-hidden">
+                <div class="absolute -right-3 -top-3 w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center opacity-70">
+                    <i class="fa-solid fa-tag text-amber-400 text-2xl"></i>
+                </div>
+                <span class="text-xs font-bold text-amber-600 block mb-1" id="currentMonthRateHeader">سعر أمبير هذا الشهر</span>
+                <div class="text-xl sm:text-2xl font-black text-slate-900" id="statDefaultRate">0</div>
+                <span class="text-[11px] text-slate-400 font-medium" id="currentCurrencyLabel">دينار / أمبير</span>
+            </div>
+        </div>
+
+        <!-- Controls, Filter & Search Section -->
+        <div class="no-print bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+                <!-- Search Box -->
+                <div class="relative flex-grow">
+                    <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="searchInput" oninput="filterSubscribers()" placeholder="ابحث باسم المشترك، الهاتف، أو الملاحظة..." 
+                        class="w-full pl-4 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-brand-500 focus:bg-white transition">
+                </div>
+
+                <!-- Secondary Action Buttons -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="printDebtReport()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-print"></i>
+                        <span>طباعة كشف الديون</span>
+                    </button>
+                    <button onclick="exportToExcel()" class="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>تصدير Excel</span>
+                    </button>
+                    <label class="px-3 py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
+                        <i class="fa-solid fa-file-import"></i>
+                        <span>استيراد Excel</span>
+                        <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" onchange="importFromExcel(event)" class="hidden">
+                    </label>
+                    <button onclick="openModal('backupModal')" class="px-2.5 py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold flex items-center gap-1.5 transition" title="نسخ احتياطي">
+                        <i class="fa-solid fa-database"></i>
+                        <span class="hidden sm:inline">نسخ احتياطي</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filters Row (Address removed as requested) -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs">
+                <!-- Status Tabs -->
+                <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+                    <button onclick="setStatusFilter('all')" id="tab_all" class="px-3 py-1.5 rounded-md font-bold transition bg-white shadow-sm text-brand-700">
+                        الكل (<span id="count_all">0</span>)
+                    </button>
+                    <button onclick="setStatusFilter('debt')" id="tab_debt" class="px-3 py-1.5 rounded-md font-bold transition text-slate-600 hover:text-red-600">
+                        عليهم ديون (<span id="count_debt">0</span>)
+                    </button>
+                    <button onclick="setStatusFilter('paid')" id="tab_paid" class="px-3 py-1.5 rounded-md font-bold transition text-slate-600 hover:text-emerald-600">
+                        خالصين (<span id="count_paid">0</span>)
+                    </button>
+                    <button onclick="setStatusFilter('current_unpaid')" id="tab_current_unpaid" class="px-3 py-1.5 rounded-md font-bold transition text-slate-600 hover:text-amber-700">
+                        لم يسددوا هذا الشهر (<span id="count_current_unpaid">0</span>)
+                    </button>
+                </div>
+
+                <!-- Sort By -->
+                <div class="flex items-center gap-2">
+                    <select id="sortBy" onchange="filterSubscribers()" class="bg-slate-50 border border-slate-200 text-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-brand-500">
+                        <option value="debt-desc">ترتيب: الأعلى ديناً</option>
+                        <option value="debt-asc">ترتيب: الأقل ديناً</option>
+                        <option value="name-asc">ترتيب: الاسم أبجدياً</option>
+                        <option value="amperes-desc">ترتيب: الأكثر أمبيرات</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Subscribers Table / Grid (Address column completely removed) -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-right text-sm">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs font-bold">
+                        <tr>
+                            <th class="py-3 px-4">#</th>
+                            <th class="py-3 px-4">اسم المشترك ورقم الهاتف</th>
+                            <th class="py-3 px-4 text-center">الأمبيرات</th>
+                            <th class="py-3 px-4 text-center">الاشتراك الشهري</th>
+                            <th class="py-3 px-4 text-center">حالة الشهر الحالي</th>
+                            <th class="py-3 px-4 text-center">إجمالي الدين المطلوب</th>
+                            <th class="py-3 px-4 text-center">حالة الحساب</th>
+                            <th class="py-3 px-4 text-center no-print">الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="subscribersTableBody" class="divide-y divide-slate-100">
+                        <!-- Dynamically filled -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="hidden py-14 text-center">
+                <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-users-slash text-2xl"></i>
+                </div>
+                <h3 class="text-base font-bold text-slate-700">لا يوجد أي مشترك مطابق للبحث</h3>
+                <p class="text-xs text-slate-400 mt-1">تأكد من شروط البحث أو أضف مشتركاً جديداً</p>
+                <button onclick="openNewSubscriberModal()" class="mt-3 px-4 py-2 bg-brand-600 text-white rounded-lg text-xs font-bold">
+                    إضافة مشترك جديد
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Printable Debt Report Container (No address) -->
+    <div id="printableReport" class="print-only p-6 font-cairo">
+        <div class="text-center pb-4 border-b-2 border-slate-800 mb-4">
+            <h1 class="text-2xl font-black" id="printReportTitle">كشف ديون المشتركين - مولدة الأمانة</h1>
+            <p class="text-sm mt-1" id="printReportSubtitle">كشف تفصيلي بالديون المستحقة لمتابعة التحصيل والجولة</p>
+            <div class="flex justify-between text-xs text-slate-600 mt-3">
+                <span id="printDate">التاريخ: </span>
+                <span id="printTotalDebtSum">إجمالي الديون: </span>
+                <span id="printSubscribersCount">عدد المشتركين المدينين: </span>
+            </div>
+        </div>
+        <table class="w-full text-right text-xs border-collapse">
+            <thead>
+                <tr class="border-b border-slate-700 bg-slate-100">
+                    <th class="p-2 border">#</th>
+                    <th class="p-2 border">اسم المشترك</th>
+                    <th class="p-2 border">رقم الهاتف</th>
+                    <th class="p-2 border text-center">الأمبيرات</th>
+                    <th class="p-2 border text-center">الاشتراك</th>
+                    <th class="p-2 border text-center font-bold">الدين المطلوب</th>
+                    <th class="p-2 border text-center">التوقيع / ملاحظة</th>
+                </tr>
+            </thead>
+            <tbody id="printableTableBody"></tbody>
+        </table>
+    </div>
+
+    <!-- Printable Thermal Receipt (80mm) -->
+    <div id="printableReceipt" class="print-only p-4 font-cairo max-w-[80mm] mx-auto text-slate-900">
+        <div class="text-center border-b pb-2 mb-2">
+            <h2 class="text-lg font-bold" id="rcptGeneratorName">مولدة الأمانة</h2>
+            <p class="text-xs" id="rcptPhone">هاتف: 07700000000</p>
+            <p class="text-xs font-semibold text-slate-600">وصل استلام دفعة نقدية</p>
+        </div>
+        <div class="text-xs space-y-1 mb-3">
+            <div class="flex justify-between"><span>رقم الوصل:</span><span id="rcptId" class="font-bold">#</span></div>
+            <div class="flex justify-between"><span>التاريخ:</span><span id="rcptDate"></span></div>
+            <div class="flex justify-between"><span>اسم المشترك:</span><span id="rcptCustomer" class="font-bold"></span></div>
+            <div class="flex justify-between"><span>عدد الأمبيرات:</span><span id="rcptAmperes"></span></div>
+        </div>
+        <div class="border-t border-b py-2 mb-2 text-center bg-slate-50">
+            <span class="text-xs text-slate-600">المبلغ المستلم:</span>
+            <div class="text-xl font-black text-slate-900 mt-0.5" id="rcptAmount">0</div>
+        </div>
+        <div class="text-xs space-y-1 mb-4">
+            <div class="flex justify-between"><span>الدين قبل الدفعة:</span><span id="rcptOldDebt"></span></div>
+            <div class="flex justify-between font-bold text-red-600"><span>المتبقي في الذمة:</span><span id="rcptNewDebt"></span></div>
+            <div class="flex justify-between text-slate-500"><span>البيان:</span><span id="rcptNotes">-</span></div>
+        </div>
+        <div class="text-center text-[11px] text-slate-500 border-t pt-2">
+            شكراً لالتزامكم - نرجو الاحتفاظ بالوصل
+        </div>
+    </div>
+
+    <!-- MODAL: Add / Edit Subscriber (Completely Empty on Add, Address Removed) -->
+    <div id="newSubscriberModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2" id="subscriberModalTitle">
+                    <i class="fa-solid fa-user-plus text-brand-600"></i>
+                    <span>إضافة مشترك جديد</span>
+                </h3>
+                <button onclick="closeModal('newSubscriberModal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="subscriberForm" onsubmit="saveSubscriber(event)" class="space-y-4 text-xs font-semibold">
+                <input type="hidden" id="subId">
+                <div>
+                    <label class="block text-slate-700 mb-1">اسم المشترك الكامل <span class="text-red-500">*</span></label>
+                    <input type="text" id="subName" required placeholder="أدخل اسم المشترك..." 
+                        class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:border-brand-500">
+                </div>
+
+                <div>
+                    <label class="block text-slate-700 mb-1">رقم الهاتف (واتساب)</label>
+                    <input type="tel" id="subPhone" placeholder="أدخل رقم هاتف المشترك..." 
+                        class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:border-brand-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-slate-700 mb-1">عدد الأمبيرات <span class="text-red-500">*</span></label>
+                        <input type="number" id="subAmperes" required min="0.5" step="0.5" placeholder="أدخل الأمبيرات..." oninput="calculateSubMonthly()"
+                            class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-slate-700 mb-1">سعر خاص (اختياري)</label>
+                        <input type="number" id="subRate" min="0" step="100" placeholder="اتركه فارغاً لسعر الشهر" oninput="calculateSubMonthly()"
+                            class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-slate-700 mb-1">الاشتراك الشهري التقديري</label>
+                        <input type="text" id="subMonthlyPreview" readonly placeholder="-"
+                            class="w-full p-2.5 bg-slate-100 border border-slate-200 rounded-lg text-sm font-bold text-brand-700 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-slate-700 mb-1">الدين السابق / الرصيد الافتتاحي</label>
+                        <input type="number" id="subDebt" min="0" step="500" placeholder="إذا كان عليه دين سابق..." 
+                            class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal text-red-600 focus:outline-none focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-slate-700 mb-1">حالة الاشتراك</label>
+                        <select id="subStatus" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:border-brand-500">
+                            <option value="active">نشط (مشترك حالي)</option>
+                            <option value="inactive">متوقف مؤقتاً (مفصول)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-slate-700 mb-1">ملاحظات إضافية</label>
+                    <textarea id="subNotes" rows="2" placeholder="أي ملاحظات حول المشترك..."
+                        class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:border-brand-500"></textarea>
+                </div>
+
+                <div class="pt-3 border-t flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('newSubscriberModal')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">إلغاء</button>
+                    <button type="submit" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg font-bold shadow-md transition">حفظ المشترك</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Record Payment -->
+    <div id="quickPaymentModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-money-bill-wave text-emerald-600"></i>
+                    <span>تسجيل دفعة نقدية / تسديد</span>
+                </h3>
+                <button onclick="closeModal('quickPaymentModal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="paymentForm" onsubmit="submitPayment(event)" class="space-y-4 text-xs font-semibold">
+                <div>
+                    <label class="block text-slate-700 mb-1">اختر المشترك <span class="text-red-500">*</span></label>
+                    <select id="paymentSubscriberSelect" required onchange="onPaymentSubscriberChange()"
+                        class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal focus:outline-none focus:border-emerald-500">
+                        <option value="">-- اختر المشترك من القائمة --</option>
+                    </select>
+                </div>
+
+                <div id="paymentSubscriberDetails" class="hidden bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">الدين الحالي المطلوب:</span>
+                        <span id="paymentCurrentDebt" class="text-sm font-black text-red-600">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">الاشتراك الشهري:</span>
+                        <span id="paymentMonthlyRate" class="text-xs font-bold text-slate-700">0</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-slate-700 mb-1">المبلغ المدفوع <span class="text-red-500">*</span></label>
+                        <input type="number" id="paymentAmount" required min="1" step="500" placeholder="0" 
+                            class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-base font-bold text-emerald-700 focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-slate-700 mb-1">تاريخ الدفعة <span class="text-red-500">*</span></label>
+                        <input type="date" id="paymentDate" required 
+                            class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-normal focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-slate-700 mb-1">دفعة عن شهر:</label>
+                        <select id="paymentMonthSelect" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-normal">
+                            <option value="11">تشرين الثاني (11)</option>
+                            <option value="10">تشرين الأول (10)</option>
+                            <option value="12">كانون الأول (12)</option>
+                            <option value="1">كانون الثاني (1)</option>
+                            <option value="2">شباط (2)</option>
+                            <option value="3">آذار (3)</option>
+                            <option value="4">نيسان (4)</option>
+                            <option value="5">أيار (5)</option>
+                            <option value="6">حزيران (6)</option>
+                            <option value="7">تموز (7)</option>
+                            <option value="8">آب (8)</option>
+                            <option value="9">أيلول (9)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-slate-700 mb-1">السنة:</label>
+                        <input type="number" id="paymentYearInput" value="2026" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-normal">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-slate-700">أزرار سريعة للمبلغ:</label>
+                        <button type="button" onclick="payFullDebt()" class="text-brand-700 text-[11px] font-bold hover:underline">تسديد كامل الدين</button>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="setQuickAmount(10000)" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs">10,000</button>
+                        <button type="button" onclick="setQuickAmount(25000)" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs">25,000</button>
+                        <button type="button" onclick="setQuickAmount(50000)" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs">50,000</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-slate-700 mb-1">ملاحظة أو بيان الدفعة</label>
+                    <input type="text" id="paymentNote" placeholder="مثال: دفع كاش / زين كاش..." 
+                        class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-normal focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <div class="flex items-center gap-2 py-1">
+                    <input type="checkbox" id="printReceiptAfterPay" checked class="w-4 h-4 text-brand-600 rounded">
+                    <label for="printReceiptAfterPay" class="text-slate-700 font-normal cursor-pointer text-xs">عرض وطباعة وصل استلام فور الحفظ</label>
+                </div>
+
+                <div class="pt-3 border-t flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('quickPaymentModal')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">إلغاء</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold shadow-md transition">حفظ الدفعة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Set Monthly Rate & Generate Month Subscriptions -->
+    <div id="generateMonthModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-plus text-amber-500"></i>
+                    <span>تسعيرة وتوليد اشتراك شهر</span>
+                </h3>
+                <button onclick="closeModal('generateMonthModal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="text-xs text-slate-600 leading-relaxed bg-amber-50 border border-amber-200 p-3 rounded-xl">
+                <i class="fa-solid fa-circle-info text-amber-600 ml-1"></i>
+                لكل شهر تسعيرة مخصصة للأمبير. حدد الشهر وسعر الأمبير الخاص به لإضافته لكافة المشتركين.
+            </div>
+
+            <form id="generateMonthForm" onsubmit="executeGenerateMonth(event)" class="space-y-4 text-xs font-semibold">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-slate-700 mb-1">الشهر <span class="text-red-500">*</span></label>
+                        <select id="genMonthSelect" required onchange="onGenMonthChange()" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal">
+                            <option value="1">كانون الثاني (1)</option>
+                            <option value="2">شباط (2)</option>
+                            <option value="3">آذار (3)</option>
+                            <option value="4">نيسان (4)</option>
+                            <option value="5">أيار (5)</option>
+                            <option value="6">حزيران (6)</option>
+                            <option value="7">تموز (7)</option>
+                            <option value="8">آب (8)</option>
+                            <option value="9">أيلول (9)</option>
+                            <option value="10">تشرين الأول (10)</option>
+                            <option value="11" selected>تشرين الثاني (11)</option>
+                            <option value="12">كانون الأول (12)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-slate-700 mb-1">السنة <span class="text-red-500">*</span></label>
+                        <input type="number" id="genYearInput" value="2026" required onchange="onGenMonthChange()" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-slate-700 mb-1">سعر الأمبير المخصص لهذا الشهر بالتحديد <span class="text-red-500">*</span></label>
+                    <input type="number" id="genMonthRate" required min="0" step="250" placeholder="مثال: 15000"
+                        class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-base font-bold text-amber-600 focus:outline-none focus:border-amber-500">
+                    <span class="text-[10px] text-slate-400 font-normal">يمكنك وضع سعر مختلف لكل شهر بحسب ساعات التشغيل</span>
+                </div>
+
+                <div class="space-y-2 pt-2 border-t">
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="genIncludeInactive" class="w-4 h-4 rounded text-brand-600">
+                        <label for="genIncludeInactive" class="text-slate-700 font-normal">تضمين المشتركين المتوقفين أيضاً</label>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('generateMonthModal')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">إلغاء</button>
+                    <button type="submit" class="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-bold shadow-md transition">حفظ السعر وتوليد الشهر</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Statement / Monthly History for Single Subscriber -->
+    <div id="statementModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-4 max-h-[92vh] flex flex-col">
+            <div class="flex items-center justify-between border-b pb-3">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800" id="statementName">كشف حساب المشترك</h3>
+                    <p class="text-xs text-slate-500" id="statementSubDetails">تفاصيل السجل المالي والأشهر والحركات</p>
+                </div>
+                <button onclick="closeModal('statementModal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="flex-grow overflow-y-auto space-y-4">
+                <!-- Section 1: Monthly Breakdown Matrix -->
+                <div class="space-y-2">
+                    <h4 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-calendar-check text-brand-600"></i>
+                        <span>كشف تفصيل الأشهر (المطلوب والمسدد لكل شهر وسعر الأمبير):</span>
+                    </h4>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl bg-slate-50/50">
+                        <table class="w-full text-right text-xs">
+                            <thead class="bg-slate-100 text-slate-700 border-b font-bold">
+                                <tr>
+                                    <th class="p-2">الشهر والسنة</th>
+                                    <th class="p-2 text-center">سعر الأمبير</th>
+                                    <th class="p-2 text-center">المطلوب</th>
+                                    <th class="p-2 text-center">المدفوع</th>
+                                    <th class="p-2 text-center">المتبقي</th>
+                                    <th class="p-2 text-center">الحالة</th>
+                                </tr>
+                            </thead>
+                            <tbody id="statementMonthlyBody" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Section 2: Complete Transaction Log -->
+                <div class="space-y-2">
+                    <h4 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-clock-rotate-left text-slate-400"></i>
+                        <span>سجل الحركات والدفعات:</span>
+                    </h4>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-right text-xs">
+                            <thead class="bg-slate-50 text-slate-600 border-b">
+                                <tr>
+                                    <th class="p-2">التاريخ</th>
+                                    <th class="p-2">نوع الحركة والبيان</th>
+                                    <th class="p-2 text-center">المطلوب (+)</th>
+                                    <th class="p-2 text-center">المدفوع (-)</th>
+                                    <th class="p-2 text-center">الرصيد</th>
+                                    <th class="p-2 text-center">وصل</th>
+                                </tr>
+                            </thead>
+                            <tbody id="statementTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <span class="text-xs text-slate-500">إجمالي الدين الحالي:</span>
+                    <span class="text-base font-black text-red-600 mr-1" id="statementCurrentDebt">0</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button id="copyCustomerLinkBtn" class="px-3 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-blue-100">
+                        <i class="fa-solid fa-link"></i>
+                        <span>نسخ رابط الفاتورة للزبون</span>
+                    </button>
+                    <button id="statementWhatsAppBtn" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-100">
+                        <i class="fa-brands fa-whatsapp text-sm"></i>
+                        <span>إرسال عبر واتساب</span>
+                    </button>
+                    <button onclick="closeModal('statementModal')" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold">إغلاق</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Settings -->
+    <div id="settingsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-gear text-slate-600"></i>
+                    <span>إعدادات النظام والمولدة</span>
+                </h3>
+                <button onclick="closeModal('settingsModal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="settingsForm" onsubmit="saveSettings(event)" class="space-y-3.5 text-xs font-semibold">
+                <div>
+                    <label class="block text-slate-700 mb-1">اسم المولدة</label>
+                    <input type="text" id="settingGenName" required class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal">
+                </div>
+                <div>
+                    <label class="block text-slate-700 mb-1">اسم المسؤول / صاحب المولدة</label>
+                    <input type="text" id="settingOwnerName" required class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal">
+                </div>
+                <div>
+                    <label class="block text-slate-700 mb-1">رقم هاتف المولدة للتواصل</label>
+                    <input type="tel" id="settingGenPhone" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-slate-700 mb-1">سعر الأمبير الافتراضي العام</label>
+                        <input type="number" id="settingDefaultRate" required min="0" step="250" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal">
+                    </div>
+                    <div>
+                        <label class="block text-slate-700 mb-1">اسم العملة</label>
+                        <input type="text" id="settingCurrency" required class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-normal">
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t">
+                    <label class="block text-slate-700 mb-1">رمز الأمان السري للدخول للإدارة (PIN)</label>
+                    <input type="text" id="settingAdminPin" maxlength="10" placeholder="الافتراضي: 1234" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-mono">
+                </div>
+
+                <div class="pt-3 border-t flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('settingsModal')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">إلغاء</button>
+                    <button type="submit" class="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold transition">حفظ الإعدادات</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Backup & Reset -->
+    <div id="backupModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-database text-brand-600"></i>
+                    <span>النسخ الاحتياطي واستعادة البيانات</span>
+                </h3>
+                <button onclick="closeModal('backupModal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                    <h4 class="font-bold text-slate-800 mb-1">تصدير نسخة احتياطية كاملة (JSON)</h4>
+                    <p class="text-slate-500 mb-2 font-normal">قم بتنزيل ملف لحفظ بيانات المشتركين وسجل الحركات بأمان.</p>
+                    <button onclick="downloadBackupJSON()" class="w-full py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-lg transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-download"></i>
+                        <span>تحميل نسخة احتياطية الآن</span>
+                    </button>
+                </div>
+
+                <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                    <h4 class="font-bold text-slate-800 mb-1">استعادة نسخة احتياطية</h4>
+                    <p class="text-slate-500 mb-2 font-normal">اختر ملف نسخة احتياطية سابق (.json) لاسترجاع بيانات المشتركين.</p>
+                    <label class="w-full py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-lg transition flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-upload"></i>
+                        <span>اختيار ملف الاستعادة</span>
+                        <input type="file" accept=".json" onchange="restoreBackupJSON(event)" class="hidden">
+                    </label>
+                </div>
+
+                <div class="p-3 bg-red-50 border border-red-200 rounded-xl">
+                    <h4 class="font-bold text-red-700 mb-1">مسح الكل والبدء من جديد</h4>
+                    <p class="text-red-500 mb-2 font-normal">تحذير: سيتم حذف كافة المشتركين والبدء بصفحة فارغة.</p>
+                    <button onclick="resetAllData()" class="w-full py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition">
+                        مسح كافة البيانات
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Core Script -->
+    <script>
+        const DB_KEY = 'generator_debts_maher_v1';
+        let state = {
+            settings: {
+                genName: 'مولدة الأمانة',
+                ownerName: 'ماهر',
+                genPhone: '07701234567',
+                defaultRate: 15000,
+                monthlyRates: { "2026-10": 15000, "2026-11": 15000 }, // Custom rate per month
+                currency: 'دينار',
+                adminPin: '1234'
+            },
+            subscribers: [],
+            transactions: [],
+            currentFilter: 'all',
+            currentSort: 'debt-desc'
+        };
+
+        const MONTH_NAMES = ["", "كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDatabase();
+            checkAdminSession();
+            applySettingsToUI();
+            updateStatsAndUI();
+            setDefaultDates();
+        });
+
+        function checkAdminSession() {
+            const isUnlocked = sessionStorage.getItem('admin_unlocked') === 'true';
+            const lockModal = document.getElementById('pinLockScreen');
+            if (isUnlocked) {
+                lockModal.classList.add('hidden');
+            } else {
+                lockModal.classList.remove('hidden');
+                document.getElementById('pinInput').focus();
+            }
+        }
+
+        function verifyPin(e) {
+            e.preventDefault();
+            const entered = document.getElementById('pinInput').value.trim();
+            const correctPin = state.settings.adminPin || '1234';
+
+            if (entered === correctPin) {
+                sessionStorage.setItem('admin_unlocked', 'true');
+                document.getElementById('pinLockScreen').classList.add('hidden');
+                document.getElementById('pinErrorMsg').classList.add('hidden');
+                showToast('أهلاً بك يا سيد ماهر في لوحة الإدارة');
+            } else {
+                document.getElementById('pinErrorMsg').classList.remove('hidden');
+                document.getElementById('pinInput').value = '';
+                document.getElementById('pinInput').focus();
+            }
+        }
+
+        function lockAdmin() {
+            sessionStorage.removeItem('admin_unlocked');
+            location.reload();
+        }
+
+        function setDefaultDates() {
+            const today = new Date().toISOString().split('T')[0];
+            const paymentDateInput = document.getElementById('paymentDate');
+            if (paymentDateInput) paymentDateInput.value = today;
+
+            const now = new Date();
+            const currentYear = now.getFullYear();
+            const currentMonth = now.getMonth() + 1;
+
+            const genYearInput = document.getElementById('genYearInput');
+            if (genYearInput) genYearInput.value = currentYear;
+            const genMonthSelect = document.getElementById('genMonthSelect');
+            if (genMonthSelect) genMonthSelect.value = currentMonth;
+
+            const payYearInput = document.getElementById('paymentYearInput');
+            if (payYearInput) payYearInput.value = currentYear;
+            const payMonthSelect = document.getElementById('paymentMonthSelect');
+            if (payMonthSelect) payMonthSelect.value = currentMonth;
+        }
+
+        function saveDatabase() {
+            try {
+                localStorage.setItem(DB_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.error("Storage error:", e);
+            }
+        }
+
+        function loadDatabase() {
+            const raw = localStorage.getItem(DB_KEY);
+            if (raw) {
+                try {
+                    state = JSON.parse(raw);
+                    if (!state.settings.adminPin) state.settings.adminPin = '1234';
+                    if (!state.settings.monthlyRates) state.settings.monthlyRates = { "2026-10": 15000, "2026-11": 15000 };
+                } catch (e) {
+                    console.error("Failed to parse DB", e);
+                    seedDefaultData();
+                }
+            } else {
+                seedDefaultData();
+            }
+        }
+
+        function seedDefaultData() {
+            state.settings = {
+                genName: 'مولدة الأمانة',
+                ownerName: 'ماهر',
+                genPhone: '07701234567',
+                defaultRate: 15000,
+                monthlyRates: { "2026-10": 15000, "2026-11": 15000 },
+                currency: 'دينار',
+                adminPin: '1234'
+            };
+
+            state.subscribers = [
+                { id: 'sub_1', name: 'أحمد جاسم كريم', phone: '07701122334', amperes: 5, customRate: null, currentDebt: 30000, status: 'active', notes: 'عمود رقم 4' },
+                { id: 'sub_2', name: 'حيدر عبد الحسين', phone: '07802233445', amperes: 4, customRate: null, currentDebt: 60000, status: 'active', notes: 'محل بقالة' },
+                { id: 'sub_3', name: 'محمد علي رضا', phone: '07713344556', amperes: 6, customRate: null, currentDebt: 0, status: 'active', notes: 'مسدد بانتظام' },
+                { id: 'sub_4', name: 'عمر فاروق حسن', phone: '07504455667', amperes: 3, customRate: null, currentDebt: 45000, status: 'active', notes: 'دار 15' },
+                { id: 'sub_5', name: 'سعدون كاظم ناصر', phone: '07815566778', amperes: 10, customRate: 14000, currentDebt: 140000, status: 'active', notes: 'سوبرماركت البركة' },
+                { id: 'sub_6', name: 'ضرغام جواد كاظم', phone: '07726677889', amperes: 2, customRate: null, currentDebt: 15000, status: 'inactive', notes: 'مفصول مؤقتاً' }
+            ];
+
+            state.transactions = [
+                { id: 'tx_1', subId: 'sub_1', type: 'charge', amount: 75000, rate: 15000, date: '2026-10-01', month: 10, year: 2026, note: 'اشتراك شهر تشرين الأول (5 أمبير)', balanceAfter: 75000 },
+                { id: 'tx_2', subId: 'sub_1', type: 'payment', amount: 45000, date: '2026-10-15', month: 10, year: 2026, note: 'تسديد دفعة نقدية', balanceAfter: 30000 },
+                { id: 'tx_3', subId: 'sub_2', type: 'charge', amount: 60000, rate: 15000, date: '2026-10-01', month: 10, year: 2026, note: 'اشتراك شهر تشرين الأول (4 أمبير)', balanceAfter: 60000 },
+                { id: 'tx_4', subId: 'sub_3', type: 'charge', amount: 90000, rate: 15000, date: '2026-10-01', month: 10, year: 2026, note: 'اشتراك شهر تشرين الأول (6 أمبير)', balanceAfter: 90000 },
+                { id: 'tx_5', subId: 'sub_3', type: 'payment', amount: 90000, date: '2026-10-05', month: 10, year: 2026, note: 'تسديد كامل الاشتراك', balanceAfter: 0 }
+            ];
+
+            saveDatabase();
+        }
+
+        // Helper to get specific month rate
+        function getMonthRate(month, year) {
+            const key = `${year}-${month.toString().padStart(2, '0')}`;
+            if (state.settings.monthlyRates && state.settings.monthlyRates[key]) {
+                return state.settings.monthlyRates[key];
+            }
+            return state.settings.defaultRate || 15000;
+        }
+
+        function setMonthRate(month, year, rate) {
+            if (!state.settings.monthlyRates) state.settings.monthlyRates = {};
+            const key = `${year}-${month.toString().padStart(2, '0')}`;
+            state.settings.monthlyRates[key] = rate;
+            saveDatabase();
+        }
+
+        function applySettingsToUI() {
+            const s = state.settings;
+            document.getElementById('appHeaderTitle').textContent = s.genName;
+            document.getElementById('appOwnerSubtitle').textContent = `لوحة تحكم السيد ${s.ownerName} لمتابعة الاشتراكات والديون`;
+
+            const now = new Date();
+            const curM = now.getMonth() + 1;
+            const curY = now.getFullYear();
+            const currentMonthRate = getMonthRate(curM, curY);
+
+            document.getElementById('currentMonthRateHeader').textContent = `سعر أمبير شهر ${curM} (${MONTH_NAMES[curM]})`;
+            document.getElementById('statDefaultRate').textContent = formatCurrency(currentMonthRate, false);
+            document.getElementById('currentCurrencyLabel').textContent = `${s.currency} / أمبير`;
+            
+            document.getElementById('settingGenName').value = s.genName;
+            document.getElementById('settingOwnerName').value = s.ownerName;
+            document.getElementById('settingGenPhone').value = s.genPhone;
+            document.getElementById('settingDefaultRate').value = s.defaultRate;
+            document.getElementById('settingCurrency').value = s.currency;
+            document.getElementById('settingAdminPin').value = s.adminPin || '1234';
+        }
+
+        function saveSettings(e) {
+            e.preventDefault();
+            state.settings.genName = document.getElementById('settingGenName').value.trim();
+            state.settings.ownerName = document.getElementById('settingOwnerName').value.trim();
+            state.settings.genPhone = document.getElementById('settingGenPhone').value.trim();
+            state.settings.defaultRate = parseFloat(document.getElementById('settingDefaultRate').value) || 0;
+            state.settings.currency = document.getElementById('settingCurrency').value.trim();
+            state.settings.adminPin = document.getElementById('settingAdminPin').value.trim() || '1234';
+
+            saveDatabase();
+            applySettingsToUI();
+            updateStatsAndUI();
+            closeModal('settingsModal');
+            showToast('تم حفظ الإعدادات بنجاح');
+        }
+
+        // Get Current Month Status for a subscriber
+        function getSubscriberCurrentMonthStatus(sub) {
+            const now = new Date();
+            const curM = now.getMonth() + 1;
+            const curY = now.getFullYear();
+
+            const subTx = state.transactions.filter(t => t.subId === sub.id);
+            let chargedThisMonth = 0;
+            let paidThisMonth = 0;
+
+            subTx.forEach(t => {
+                let m = t.month;
+                let y = t.year;
+                if (!m && t.date) {
+                    const p = t.date.split('-');
+                    y = parseInt(p[0]);
+                    m = parseInt(p[1]);
+                }
+                if (m === curM && y === curY) {
+                    if (t.type === 'charge') chargedThisMonth += t.amount;
+                    if (t.type === 'payment') paidThisMonth += t.amount;
+                }
+            });
+
+            const currentRate = sub.customRate || getMonthRate(curM, curY);
+            const expectedCharge = (sub.amperes || 0) * currentRate;
+
+            if (chargedThisMonth === 0 && sub.currentDebt === 0) {
+                return { code: 'paid', label: 'خالص ✅', color: 'emerald' };
+            }
+            if (paidThisMonth >= (chargedThisMonth || expectedCharge)) {
+                return { code: 'paid', label: 'مسدد ✅', color: 'emerald' };
+            } else if (paidThisMonth > 0) {
+                return { code: 'partial', label: `دفع جزئي (${formatCurrency(paidThisMonth, false)}) ⚠️`, color: 'amber' };
+            } else {
+                return { code: 'unpaid', label: 'لم يسدد ❌', color: 'red' };
+            }
+        }
+
+        function updateStatsAndUI() {
+            let totalDebt = 0;
+            let debtCount = 0;
+            let totalAmperes = 0;
+            let activeCount = 0;
+            let currentUnpaidCount = 0;
+
+            state.subscribers.forEach(sub => {
+                if (sub.currentDebt > 0) {
+                    totalDebt += sub.currentDebt;
+                    debtCount++;
+                }
+                if (sub.status === 'active') {
+                    activeCount++;
+                    totalAmperes += (sub.amperes || 0);
+                }
+
+                const mStatus = getSubscriberCurrentMonthStatus(sub);
+                if (mStatus.code !== 'paid' && sub.status === 'active') {
+                    currentUnpaidCount++;
+                }
+            });
+
+            let totalPayments = 0;
+            state.transactions.forEach(t => {
+                if (t.type === 'payment') totalPayments += t.amount;
+            });
+
+            document.getElementById('statTotalDebt').textContent = formatCurrency(totalDebt);
+            document.getElementById('statDebtCount').textContent = `${debtCount} مشترك عليهم ديون`;
+
+            document.getElementById('statTotalCollected').textContent = formatCurrency(totalPayments);
+            document.getElementById('statPaymentCount').textContent = `${state.transactions.filter(t => t.type === 'payment').length} دفعة مسجلة`;
+
+            document.getElementById('statTotalSubscribers').textContent = state.subscribers.length;
+            document.getElementById('statActiveSubscribers').textContent = `${activeCount} نشط حالياً`;
+
+            document.getElementById('statTotalAmperes').textContent = totalAmperes;
+
+            document.getElementById('count_all').textContent = state.subscribers.length;
+            document.getElementById('count_debt').textContent = debtCount;
+            document.getElementById('count_paid').textContent = state.subscribers.filter(s => s.currentDebt <= 0).length;
+            document.getElementById('count_current_unpaid').textContent = currentUnpaidCount;
+
+            updatePaymentSubscriberSelect();
+            filterSubscribers();
+        }
+
+        function updatePaymentSubscriberSelect() {
+            const select = document.getElementById('paymentSubscriberSelect');
+            let html = '<option value="">-- اختر المشترك من القائمة --</option>';
+            const sorted = [...state.subscribers].sort((a, b) => b.currentDebt - a.currentDebt);
+            sorted.forEach(sub => {
+                const debtTxt = sub.currentDebt > 0 ? ` (عليه دين: ${formatCurrency(sub.currentDebt)})` : ' (خالص)';
+                html += `<option value="${sub.id}">${escapeHtml(sub.name)} - ${sub.amperes} أمبير${debtTxt}</option>`;
+            });
+            select.innerHTML = html;
+        }
+
+        function filterSubscribers() {
+            const search = document.getElementById('searchInput').value.trim().toLowerCase();
+            const sort = document.getElementById('sortBy').value;
+            const tbody = document.getElementById('subscribersTableBody');
+            const emptyState = document.getElementById('emptyState');
+
+            let filtered = state.subscribers.filter(sub => {
+                const mStatus = getSubscriberCurrentMonthStatus(sub);
+
+                if (state.currentFilter === 'debt' && sub.currentDebt <= 0) return false;
+                if (state.currentFilter === 'paid' && sub.currentDebt > 0) return false;
+                if (state.currentFilter === 'current_unpaid' && mStatus.code === 'paid') return false;
+
+                if (search) {
+                    const matchName = (sub.name || '').toLowerCase().includes(search);
+                    const matchPhone = (sub.phone || '').includes(search);
+                    const matchNotes = (sub.notes || '').toLowerCase().includes(search);
+                    if (!matchName && !matchPhone && !matchNotes) return false;
+                }
+                return true;
+            });
+
+            filtered.sort((a, b) => {
+                if (sort === 'debt-desc') return b.currentDebt - a.currentDebt;
+                if (sort === 'debt-asc') return a.currentDebt - b.currentDebt;
+                if (sort === 'name-asc') return a.name.localeCompare(b.name, 'ar');
+                if (sort === 'amperes-desc') return (b.amperes || 0) - (a.amperes || 0);
+                return 0;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            const now = new Date();
+            const curM = now.getMonth() + 1;
+            const curY = now.getFullYear();
+            const currentMonthAmpRate = getMonthRate(curM, curY);
+
+            let html = '';
+            filtered.forEach((sub, idx) => {
+                const effectiveRate = sub.customRate || currentMonthAmpRate;
+                const monthlyCharge = (sub.amperes || 0) * effectiveRate;
+                const isDebt = sub.currentDebt > 0;
+                const mStatus = getSubscriberCurrentMonthStatus(sub);
+
+                // WhatsApp Bill Link
+                const cleanPhone = (sub.phone || '').replace(/[^0-9]/g, '');
+                const customerPortalUrl = `${window.location.origin}${window.location.pathname.replace('admin.html', '')}customer.html?phone=${cleanPhone}`;
+                const waMessage = encodeURIComponent(`مرحباً أخي العزيز ${sub.name}، نود تذكيركم بأن رصيد اشتراك المولدة المطلوب في ذمتكم هو (${formatCurrency(sub.currentDebt)}) لـ (${sub.amperes} أمبير).\nيمكنك الاطلاع على تفاصيل فاتورتك ودفعاتك لكل شهر عبر الرابط:\n${customerPortalUrl}`);
+                const waLink = cleanPhone ? `https://wa.me/964${cleanPhone.startsWith('0') ? cleanPhone.substring(1) : cleanPhone}?text=${waMessage}` : '#';
+
+                let monthBadgeClass = '';
+                if (mStatus.color === 'emerald') monthBadgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                else if (mStatus.color === 'amber') monthBadgeClass = 'bg-amber-100 text-amber-800 border-amber-200';
+                else monthBadgeClass = 'bg-red-100 text-red-800 border-red-200';
+
+                html += `
+                <tr class="hover:bg-slate-50/80 transition duration-150">
+                    <td class="py-3 px-4 font-mono text-xs text-slate-400">${idx + 1}</td>
+                    <td class="py-3 px-4">
+                        <div class="font-bold text-slate-900">${escapeHtml(sub.name)}</div>
+                        <div class="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                            ${sub.phone ? `
+                                <span><i class="fa-solid fa-phone text-[10px] ml-1"></i>${escapeHtml(sub.phone)}</span>
+                                <a href="${waLink}" target="_blank" class="text-emerald-600 hover:text-emerald-700 font-bold flex items-center gap-1" title="مراسلة واتساب">
+                                    <i class="fa-brands fa-whatsapp"></i>
+                                </a>
+                            ` : '<span class="text-slate-400">بدون هاتف</span>'}
+                            ${sub.notes ? `<span class="text-[11px] text-slate-400">(${escapeHtml(sub.notes)})</span>` : ''}
+                        </div>
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                            ${sub.amperes} أمبير
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-center font-semibold text-slate-700">
+                        ${formatCurrency(monthlyCharge)}
+                        ${sub.customRate ? '<span class="text-[10px] text-amber-600 block">(سعر خاص)</span>' : ''}
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border ${monthBadgeClass}">
+                            ${mStatus.label}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        ${isDebt ? `
+                            <span class="text-sm font-black text-red-600 bg-red-50 border border-red-200 px-2.5 py-1 rounded-lg inline-block">
+                                ${formatCurrency(sub.currentDebt)}
+                            </span>
+                        ` : `
+                            <span class="text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg inline-block">
+                                خالص (0)
+                            </span>
+                        `}
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        ${sub.status === 'active' ? `
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> نشط
+                            </span>
+                        ` : `
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700">
+                                <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span> متوقف
+                            </span>
+                        `}
+                    </td>
+                    <td class="py-3 px-4 text-center no-print">
+                        <div class="flex items-center justify-center gap-1">
+                            <button onclick="openPaymentForSub('${sub.id}')" title="تسجيل دفعة" 
+                                class="p-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-md transition text-xs font-bold flex items-center gap-1">
+                                <i class="fa-solid fa-money-bill-wave"></i>
+                                <span class="hidden xl:inline">قبض</span>
+                            </button>
+                            <button onclick="openStatementModal('${sub.id}')" title="كشف حساب الحركات والأشهر" 
+                                class="p-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-md transition text-xs">
+                                <i class="fa-solid fa-file-lines"></i>
+                            </button>
+                            <button onclick="editSubscriber('${sub.id}')" title="تعديل" 
+                                class="p-1.5 bg-slate-100 text-blue-600 hover:bg-blue-50 rounded-md transition text-xs">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="deleteSubscriber('${sub.id}')" title="حذف" 
+                                class="p-1.5 bg-slate-100 text-red-600 hover:bg-red-50 rounded-md transition text-xs">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        function setStatusFilter(filter) {
+            state.currentFilter = filter;
+            ['all', 'debt', 'paid', 'current_unpaid'].forEach(f => {
+                const btn = document.getElementById(`tab_${f}`);
+                if (btn) {
+                    if (f === filter) {
+                        btn.className = "px-3 py-1.5 rounded-md font-bold transition bg-white shadow-sm text-brand-700";
+                    } else {
+                        btn.className = "px-3 py-1.5 rounded-md font-bold transition text-slate-600 hover:text-slate-900";
+                    }
+                }
+            });
+            filterSubscribers();
+        }
+
+        // Open Modal to Add New Subscriber with ALL FIELDS COMPLETELY EMPTY
+        function openNewSubscriberModal() {
+            document.getElementById('subscriberForm').reset();
+            document.getElementById('subId').value = '';
+            document.getElementById('subName').value = '';
+            document.getElementById('subPhone').value = '';
+            document.getElementById('subAmperes').value = ''; // Completely empty!
+            document.getElementById('subRate').value = '';    // Completely empty!
+            document.getElementById('subMonthlyPreview').value = '';
+            document.getElementById('subDebt').value = '';    // Completely empty!
+            document.getElementById('subNotes').value = '';
+            document.getElementById('subStatus').value = 'active';
+
+            document.getElementById('subscriberModalTitle').innerHTML = `
+                <i class="fa-solid fa-user-plus text-brand-600"></i>
+                <span>إضافة مشترك جديد</span>
+            `;
+
+            openModal('newSubscriberModal');
+        }
+
+        function calculateSubMonthly() {
+            const amps = parseFloat(document.getElementById('subAmperes').value);
+            if (isNaN(amps) || amps <= 0) {
+                document.getElementById('subMonthlyPreview').value = '-';
+                return;
+            }
+            const customRate = parseFloat(document.getElementById('subRate').value);
+            const now = new Date();
+            const defaultRate = getMonthRate(now.getMonth() + 1, now.getFullYear());
+            const rate = !isNaN(customRate) && customRate > 0 ? customRate : defaultRate;
+            const total = amps * rate;
+            document.getElementById('subMonthlyPreview').value = formatCurrency(total);
+        }
+
+        function saveSubscriber(e) {
+            e.preventDefault();
+            const id = document.getElementById('subId').value;
+            const name = document.getElementById('subName').value.trim();
+            const phone = document.getElementById('subPhone').value.trim();
+            const amperes = parseFloat(document.getElementById('subAmperes').value) || 0;
+            const customRateInput = document.getElementById('subRate').value.trim();
+            const customRate = customRateInput ? parseFloat(customRateInput) : null;
+            const debt = parseFloat(document.getElementById('subDebt').value) || 0;
+            const status = document.getElementById('subStatus').value;
+            const notes = document.getElementById('subNotes').value.trim();
+
+            if (id) {
+                const idx = state.subscribers.findIndex(s => s.id === id);
+                if (idx !== -1) {
+                    const oldDebt = state.subscribers[idx].currentDebt;
+                    state.subscribers[idx].name = name;
+                    state.subscribers[idx].phone = phone;
+                    state.subscribers[idx].amperes = amperes;
+                    state.subscribers[idx].customRate = customRate;
+                    state.subscribers[idx].currentDebt = debt;
+                    state.subscribers[idx].status = status;
+                    state.subscribers[idx].notes = notes;
+
+                    if (oldDebt !== debt) {
+                        const diff = debt - oldDebt;
+                        state.transactions.push({
+                            id: 'tx_' + Date.now(),
+                            subId: id,
+                            type: diff > 0 ? 'charge' : 'payment',
+                            amount: Math.abs(diff),
+                            date: new Date().toISOString().split('T')[0],
+                            month: new Date().getMonth() + 1,
+                            year: new Date().getFullYear(),
+                            note: 'تعديل يدوي للرصيد',
+                            balanceAfter: debt
+                        });
+                    }
+                }
+            } else {
+                const newId = 'sub_' + Date.now();
+                const newSub = {
+                    id: newId,
+                    name,
+                    phone,
+                    amperes,
+                    customRate,
+                    currentDebt: debt,
+                    status,
+                    notes
+                };
+                state.subscribers.push(newSub);
+
+                if (debt > 0) {
+                    state.transactions.push({
+                        id: 'tx_' + Date.now(),
+                        subId: newId,
+                        type: 'charge',
+                        amount: debt,
+                        date: new Date().toISOString().split('T')[0],
+                        month: new Date().getMonth() + 1,
+                        year: new Date().getFullYear(),
+                        note: 'رصيد افتتاحي عند التسجيل',
+                        balanceAfter: debt
+                    });
+                }
+            }
+
+            saveDatabase();
+            updateStatsAndUI();
+            closeModal('newSubscriberModal');
+            showToast('تم حفظ بيانات المشترك بنجاح');
+        }
+
+        function editSubscriber(id) {
+            const sub = state.subscribers.find(s => s.id === id);
+            if (!sub) return;
+
+            document.getElementById('subId').value = sub.id;
+            document.getElementById('subName').value = sub.name;
+            document.getElementById('subPhone').value = sub.phone || '';
+            document.getElementById('subAmperes').value = sub.amperes;
+            document.getElementById('subRate').value = sub.customRate || '';
+            document.getElementById('subDebt').value = sub.currentDebt;
+            document.getElementById('subStatus').value = sub.status;
+            document.getElementById('subNotes').value = sub.notes || '';
+
+            document.getElementById('subscriberModalTitle').innerHTML = `
+                <i class="fa-solid fa-pen-to-square text-blue-600"></i>
+                <span>تعديل بيانات المشترك: ${escapeHtml(sub.name)}</span>
+            `;
+
+            calculateSubMonthly();
+            openModal('newSubscriberModal');
+        }
+
+        function deleteSubscriber(id) {
+            const sub = state.subscribers.find(s => s.id === id);
+            if (!sub) return;
+
+            const confirmMsg = `هل أنت متأكد من حذف المشترك (${sub.name})؟\n\nتنبيه: سيتم حذف كافة حركاته المالية المسجلة.`;
+            if (confirm(confirmMsg)) {
+                state.subscribers = state.subscribers.filter(s => s.id !== id);
+                state.transactions = state.transactions.filter(t => t.subId !== id);
+                saveDatabase();
+                updateStatsAndUI();
+                showToast('تم حذف المشترك بنجاح');
+            }
+        }
+
+        function openPaymentForSub(subId) {
+            openModal('quickPaymentModal');
+            const select = document.getElementById('paymentSubscriberSelect');
+            select.value = subId;
+            onPaymentSubscriberChange();
+        }
+
+        function onPaymentSubscriberChange() {
+            const subId = document.getElementById('paymentSubscriberSelect').value;
+            const detailsDiv = document.getElementById('paymentSubscriberDetails');
+            const sub = state.subscribers.find(s => s.id === subId);
+
+            if (!sub) {
+                detailsDiv.classList.add('hidden');
+                return;
+            }
+
+            detailsDiv.classList.remove('hidden');
+            document.getElementById('paymentCurrentDebt').textContent = formatCurrency(sub.currentDebt);
+            const now = new Date();
+            const rate = sub.customRate || getMonthRate(now.getMonth() + 1, now.getFullYear());
+            document.getElementById('paymentMonthlyRate').textContent = `${formatCurrency(sub.amperes * rate)} (${sub.amperes} أمبير)`;
+
+            if (sub.currentDebt > 0 && !document.getElementById('paymentAmount').value) {
+                document.getElementById('paymentAmount').value = sub.currentDebt;
+            }
+        }
+
+        function payFullDebt() {
+            const subId = document.getElementById('paymentSubscriberSelect').value;
+            const sub = state.subscribers.find(s => s.id === subId);
+            if (sub && sub.currentDebt > 0) {
+                document.getElementById('paymentAmount').value = sub.currentDebt;
+            }
+        }
+
+        function setQuickAmount(amt) {
+            document.getElementById('paymentAmount').value = amt;
+        }
+
+        function submitPayment(e) {
+            e.preventDefault();
+            const subId = document.getElementById('paymentSubscriberSelect').value;
+            const amount = parseFloat(document.getElementById('paymentAmount').value);
+            const date = document.getElementById('paymentDate').value;
+            const month = parseInt(document.getElementById('paymentMonthSelect').value);
+            const year = parseInt(document.getElementById('paymentYearInput').value);
+            const userNote = document.getElementById('paymentNote').value.trim();
+            const shouldPrint = document.getElementById('printReceiptAfterPay').checked;
+
+            if (!subId || isNaN(amount) || amount <= 0) {
+                alert('يرجى اختيار المشترك وتحديد مبلغ صحيح');
+                return;
+            }
+
+            const sub = state.subscribers.find(s => s.id === subId);
+            if (!sub) return;
+
+            const oldDebt = sub.currentDebt;
+            const newDebt = oldDebt - amount;
+            sub.currentDebt = newDebt;
+
+            const monthLabel = `${MONTH_NAMES[month]} (${month}/${year})`;
+            const note = userNote || `تسديد عن شهر ${monthLabel}`;
+
+            const txId = 'tx_' + Date.now();
+            const tx = {
+                id: txId,
+                subId: sub.id,
+                type: 'payment',
+                amount: amount,
+                date: date,
+                month: month,
+                year: year,
+                note: note,
+                balanceAfter: newDebt
+            };
+            state.transactions.push(tx);
+
+            saveDatabase();
+            updateStatsAndUI();
+            closeModal('quickPaymentModal');
+            showToast(`تم تسجيل دفعة بقيمة ${formatCurrency(amount)} للمشترك ${sub.name}`);
+
+            if (shouldPrint) {
+                prepareAndPrintReceipt({
+                    receiptId: txId.substring(3),
+                    date: date,
+                    customerName: sub.name,
+                    amperes: sub.amperes,
+                    amount: amount,
+                    oldDebt: oldDebt,
+                    newDebt: newDebt,
+                    notes: note
+                });
+            }
+        }
+
+        function prepareAndPrintReceipt(data) {
+            document.getElementById('rcptGeneratorName').textContent = state.settings.genName;
+            document.getElementById('rcptPhone').textContent = `هاتف: ${state.settings.genPhone || '-'}`;
+            document.getElementById('rcptId').textContent = '#' + data.receiptId;
+            document.getElementById('rcptDate').textContent = data.date;
+            document.getElementById('rcptCustomer').textContent = data.customerName;
+            document.getElementById('rcptAmperes').textContent = `${data.amperes} أمبير`;
+            document.getElementById('rcptAmount').textContent = formatCurrency(data.amount);
+            document.getElementById('rcptOldDebt').textContent = formatCurrency(data.oldDebt);
+            document.getElementById('rcptNewDebt').textContent = formatCurrency(data.newDebt);
+            document.getElementById('rcptNotes').textContent = data.notes || '-';
+
+            window.print();
+        }
+
+        function openGenerateMonthModal() {
+            const now = new Date();
+            const curM = now.getMonth() + 1;
+            const curY = now.getFullYear();
+            document.getElementById('genMonthSelect').value = curM;
+            document.getElementById('genYearInput').value = curY;
+            document.getElementById('genMonthRate').value = getMonthRate(curM, curY);
+            openModal('generateMonthModal');
+        }
+
+        function onGenMonthChange() {
+            const month = parseInt(document.getElementById('genMonthSelect').value);
+            const year = parseInt(document.getElementById('genYearInput').value);
+            document.getElementById('genMonthRate').value = getMonthRate(month, year);
+        }
+
+        function executeGenerateMonth(e) {
+            e.preventDefault();
+            const month = parseInt(document.getElementById('genMonthSelect').value);
+            const year = parseInt(document.getElementById('genYearInput').value);
+            const rate = parseFloat(document.getElementById('genMonthRate').value);
+            const includeInactive = document.getElementById('genIncludeInactive').checked;
+
+            if (isNaN(rate) || rate <= 0) {
+                alert('يرجى تحديد سعر أمبير صحيح لهذا الشهر');
+                return;
+            }
+
+            // Save the custom rate for this specific month
+            setMonthRate(month, year, rate);
+
+            const monthLabel = `${MONTH_NAMES[month]} (${month}/${year})`;
+            const eligibleSubs = state.subscribers.filter(s => includeInactive || s.status === 'active');
+            if (eligibleSubs.length === 0) {
+                alert('لا يوجد مشتركين مؤهلين لتوليد الاشتراك');
+                return;
+            }
+
+            const confirmMsg = `تأكيد تسعيرة شهر ${monthLabel} بسعر ${formatCurrency(rate, false)} للأمبير؟\n\nعدد المشتركين المستهدفين: ${eligibleSubs.length}\nسيتم احتساب وإضافة قيمة الاشتراك لكل مشترك إلى رصيده.`;
+            if (!confirm(confirmMsg)) return;
+
+            const today = new Date().toISOString().split('T')[0];
+            let totalAdded = 0;
+
+            eligibleSubs.forEach(sub => {
+                const subRate = sub.customRate || rate;
+                const chargeAmount = (sub.amperes || 0) * subRate;
+                sub.currentDebt = (sub.currentDebt || 0) + chargeAmount;
+                totalAdded += chargeAmount;
+
+                state.transactions.push({
+                    id: 'tx_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                    subId: sub.id,
+                    type: 'charge',
+                    amount: chargeAmount,
+                    rate: subRate,
+                    date: today,
+                    month: month,
+                    year: year,
+                    note: `اشتراك شهر ${monthLabel} (${sub.amperes} أمبير × ${formatCurrency(subRate, false)})`,
+                    balanceAfter: sub.currentDebt
+                });
+            });
+
+            saveDatabase();
+            applySettingsToUI();
+            updateStatsAndUI();
+            closeModal('generateMonthModal');
+            showToast(`تم حفظ تسعيرة وترحيل شهر ${monthLabel} بنجاح`);
+        }
+
+        function openStatementModal(subId) {
+            const sub = state.subscribers.find(s => s.id === subId);
+            if (!sub) return;
+
+            document.getElementById('statementName').textContent = `كشف حساب المشترك: ${sub.name}`;
+            document.getElementById('statementSubDetails').textContent = `عدد الأمبيرات: ${sub.amperes} أمبير ${sub.notes ? '| ' + sub.notes : ''}`;
+            document.getElementById('statementCurrentDebt').textContent = formatCurrency(sub.currentDebt);
+
+            const cleanPhone = (sub.phone || '').replace(/[^0-9]/g, '');
+            const customerPortalUrl = `${window.location.origin}${window.location.pathname.replace('admin.html', '')}customer.html?phone=${cleanPhone}`;
+
+            const copyBtn = document.getElementById('copyCustomerLinkBtn');
+            copyBtn.onclick = () => {
+                navigator.clipboard.writeText(customerPortalUrl);
+                showToast('تم نسخ رابط كشف حساب الزبون بنجاح!');
+            };
+
+            const waMessage = encodeURIComponent(`السلام عليكم أخي ${sub.name}، نود تذكيركم بأن رصيد حسابكم لمولدة ${state.settings.genName} هو (${formatCurrency(sub.currentDebt)}).\nيمكنكم الاطلاع على الفاتورة وتفاصيل الدفعات والأشهر عبر الرابط:\n${customerPortalUrl}`);
+            const waBtn = document.getElementById('statementWhatsAppBtn');
+            waBtn.onclick = () => {
+                if (cleanPhone) {
+                    window.open(`https://wa.me/964${cleanPhone.startsWith('0') ? cleanPhone.substring(1) : cleanPhone}?text=${waMessage}`, '_blank');
+                } else {
+                    alert('المشترك لا يمتلك رقم هاتف مسجل');
+                }
+            };
+
+            renderAdminMonthlyBreakdown(sub);
+
+            const tbody = document.getElementById('statementTableBody');
+            const subTx = state.transactions.filter(t => t.subId === subId).sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            if (subTx.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-slate-400">لا توجد حركات مسجلة لهذا المشترك بعد</td></tr>';
+            } else {
+                let html = '';
+                subTx.forEach(t => {
+                    const isPayment = t.type === 'payment';
+                    html += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-2 font-mono text-slate-500">${t.date}</td>
+                        <td class="p-2">
+                            <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${isPayment ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                                ${isPayment ? 'دفعة نقدية' : 'اشتراك شهر'}
+                            </span>
+                            <span class="text-slate-700 mr-1">${escapeHtml(t.note || '-')}</span>
+                        </td>
+                        <td class="p-2 text-center font-bold text-amber-700">${!isPayment ? formatCurrency(t.amount) : '-'}</td>
+                        <td class="p-2 text-center font-bold text-emerald-700">${isPayment ? formatCurrency(t.amount) : '-'}</td>
+                        <td class="p-2 text-center font-bold ${t.balanceAfter > 0 ? 'text-red-600' : 'text-slate-700'}">${formatCurrency(t.balanceAfter)}</td>
+                        <td class="p-2 text-center">
+                            ${isPayment ? `
+                                <button onclick="reprintReceipt('${t.id}')" title="طباعة الوصل" class="text-slate-500 hover:text-slate-800 p-1">
+                                    <i class="fa-solid fa-print"></i>
+                                </button>
+                            ` : '-'}
+                        </td>
+                    </tr>
+                    `;
+                });
+                tbody.innerHTML = html;
+            }
+
+            openModal('statementModal');
+        }
+
+        function renderAdminMonthlyBreakdown(sub) {
+            const tbody = document.getElementById('statementMonthlyBody');
+            const subTx = state.transactions.filter(t => t.subId === sub.id);
+            const monthsMap = {};
+
+            subTx.forEach(t => {
+                let m = t.month;
+                let y = t.year;
+                if (!m && t.date) {
+                    const parts = t.date.split('-');
+                    y = parseInt(parts[0]);
+                    m = parseInt(parts[1]);
+                }
+                if (m && y) {
+                    const key = `${y}-${m.toString().padStart(2, '0')}`;
+                    if (!monthsMap[key]) {
+                        monthsMap[key] = { key, year: y, month: m, charged: 0, paid: 0, rate: t.rate || getMonthRate(m, y) };
+                    }
+                    if (t.type === 'charge') {
+                        monthsMap[key].charged += t.amount;
+                        if (t.rate) monthsMap[key].rate = t.rate;
+                    }
+                    if (t.type === 'payment') monthsMap[key].paid += t.amount;
+                }
+            });
+
+            const keys = Object.keys(monthsMap).sort().reverse();
+            if (keys.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="p-2 text-center text-slate-400">لا توجد اشتراكات شهرية مسجلة بعد</td></tr>';
+                return;
+            }
+
+            let html = '';
+            keys.forEach(k => {
+                const item = monthsMap[k];
+                const rem = item.charged - item.paid;
+                const monthRate = item.rate || getMonthRate(item.month, item.year);
+                let badge = '';
+
+                if (rem <= 0 && item.charged > 0) {
+                    badge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">مسدد بالكامل</span>';
+                } else if (item.paid > 0 && rem > 0) {
+                    badge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">مسدد جزئياً</span>';
+                } else if (item.charged > 0 && item.paid === 0) {
+                    badge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-800">لم يسدد</span>';
+                } else {
+                    badge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800">دفعة</span>';
+                }
+
+                html += `
+                <tr class="hover:bg-slate-100">
+                    <td class="p-2 font-bold text-slate-800">${MONTH_NAMES[item.month]} (${item.month}/${item.year})</td>
+                    <td class="p-2 text-center text-amber-700 font-bold">${formatCurrency(monthRate, false)}</td>
+                    <td class="p-2 text-center font-bold">${item.charged > 0 ? formatCurrency(item.charged) : '-'}</td>
+                    <td class="p-2 text-center font-bold text-emerald-700">${item.paid > 0 ? formatCurrency(item.paid) : '0'}</td>
+                    <td class="p-2 text-center font-black ${rem > 0 ? 'text-red-600' : 'text-slate-600'}">${rem > 0 ? formatCurrency(rem) : '0'}</td>
+                    <td class="p-2 text-center">${badge}</td>
+                </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        function reprintReceipt(txId) {
+            const tx = state.transactions.find(t => t.id === txId);
+            if (!tx) return;
+            const sub = state.subscribers.find(s => s.id === tx.subId);
+            if (!sub) return;
+
+            prepareAndPrintReceipt({
+                receiptId: tx.id.substring(3),
+                date: tx.date,
+                customerName: sub.name,
+                amperes: sub.amperes,
+                amount: tx.amount,
+                oldDebt: tx.balanceAfter + tx.amount,
+                newDebt: tx.balanceAfter,
+                notes: tx.note
+            });
+        }
+
+        function printDebtReport() {
+            const debtors = state.subscribers.filter(s => s.currentDebt > 0).sort((a, b) => b.currentDebt - a.currentDebt);
+            if (debtors.length === 0) {
+                alert('لا يوجد أي مشترك عليه ديون حالياً!');
+                return;
+            }
+
+            const today = new Date().toLocaleDateString('ar-IQ');
+            let totalDebt = 0;
+            debtors.forEach(d => totalDebt += d.currentDebt);
+
+            const now = new Date();
+            const curMonthRate = getMonthRate(now.getMonth() + 1, now.getFullYear());
+
+            document.getElementById('printReportTitle').textContent = `كشف ديون المشتركين - ${state.settings.genName}`;
+            document.getElementById('printDate').textContent = `تاريخ الاستخراج: ${today}`;
+            document.getElementById('printTotalDebtSum').textContent = `إجمالي الديون: ${formatCurrency(totalDebt)}`;
+            document.getElementById('printSubscribersCount').textContent = `عدد المدينين: ${debtors.length}`;
+
+            const tbody = document.getElementById('printableTableBody');
+            let html = '';
+            debtors.forEach((s, idx) => {
+                const effectiveRate = s.customRate || curMonthRate;
+                const monthly = s.amperes * effectiveRate;
+                html += `
+                <tr class="border-b">
+                    <td class="p-2 border text-center font-mono">${idx + 1}</td>
+                    <td class="p-2 border font-bold">${escapeHtml(s.name)}</td>
+                    <td class="p-2 border font-mono">${escapeHtml(s.phone || '-')}</td>
+                    <td class="p-2 border text-center font-bold">${s.amperes}</td>
+                    <td class="p-2 border text-center">${formatCurrency(monthly, false)}</td>
+                    <td class="p-2 border text-center font-black text-red-700 bg-red-50/50">${formatCurrency(s.currentDebt)}</td>
+                    <td class="p-2 border text-center text-slate-400">_____________</td>
+                </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+
+            window.print();
+        }
+
+        function exportToExcel() {
+            if (state.subscribers.length === 0) {
+                alert('لا توجد بيانات لتصديرها');
+                return;
+            }
+
+            const now = new Date();
+            const curMonthRate = getMonthRate(now.getMonth() + 1, now.getFullYear());
+
+            const rows = state.subscribers.map((s, idx) => {
+                const effectiveRate = s.customRate || curMonthRate;
+                const mStatus = getSubscriberCurrentMonthStatus(s);
+                return {
+                    "ت": idx + 1,
+                    "اسم المشترك": s.name,
+                    "رقم الهاتف": s.phone || '',
+                    "عدد الأمبيرات": s.amperes,
+                    "سعر الأمبير": effectiveRate,
+                    "الاشتراك الشهري": s.amperes * effectiveRate,
+                    "حالة هذا الشهر": mStatus.label,
+                    "الدين المطلوب": s.currentDebt,
+                    "حالة الاشتراك": s.status === 'active' ? 'نشط' : 'متوقف',
+                    "ملاحظات": s.notes || ''
+                };
+            });
+
+            const worksheet = XLSX.utils.json_to_sheet(rows);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "المشتركين والديون");
+
+            const fileName = `ديون_${state.settings.genName}_${new Date().toISOString().split('T')[0]}.xlsx`;
+            XLSX.writeFile(workbook, fileName);
+            showToast('تم تصدير ملف Excel بنجاح');
+        }
+
+        function importFromExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheetName = workbook.SheetNames[0];
+                    const sheet = workbook.Sheets[sheetName];
+                    const json = XLSX.utils.sheet_to_json(sheet);
+
+                    if (json.length === 0) {
+                        alert('الملف فارغ أو غير متوافق');
+                        return;
+                    }
+
+                    let addedCount = 0;
+                    json.forEach(row => {
+                        const name = row["اسم المشترك"] || row["الاسم"] || row["Name"];
+                        if (name) {
+                            const amps = parseFloat(row["عدد الأمبيرات"] || row["أمبير"] || 0);
+                            const debt = parseFloat(row["الدين المطلوب"] || row["الدين"] || 0);
+                            const phone = String(row["رقم الهاتف"] || row["الهاتف"] || '');
+                            const notes = row["ملاحظات"] || '';
+
+                            state.subscribers.push({
+                                id: 'sub_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                                name: String(name).trim(),
+                                phone: phone.trim(),
+                                amperes: amps,
+                                customRate: null,
+                                currentDebt: debt,
+                                status: 'active',
+                                notes: notes
+                            });
+                            addedCount++;
+                        }
+                    });
+
+                    saveDatabase();
+                    updateStatsAndUI();
+                    showToast(`تم استيراد ${addedCount} مشترك بنجاح من Excel`);
+                } catch (err) {
+                    console.error("Import error:", err);
+                    alert('حدث خطأ أثناء قراءة ملف Excel');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        function downloadBackupJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+            const dlAnchor = document.createElement('a');
+            dlAnchor.setAttribute("href", dataStr);
+            dlAnchor.setAttribute("download", `نسخة_احتياطية_${state.settings.genName}_${new Date().toISOString().split('T')[0]}.json`);
+            dlAnchor.click();
+            showToast('تم تحميل النسخة الاحتياطية بنجاح');
+        }
+
+        function restoreBackupJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed.subscribers && Array.isArray(parsed.subscribers)) {
+                        state = parsed;
+                        saveDatabase();
+                        applySettingsToUI();
+                        updateStatsAndUI();
+                        closeModal('backupModal');
+                        showToast('تمت استعادة النسخة الاحتياطية بنجاح');
+                    } else {
+                        alert('الملف غير صالح أو لا يحتوي على بنية بيانات صحيحة');
+                    }
+                } catch (err) {
+                    alert('فشل قراءة ملف النسخة الاحتياطية');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function resetAllData() {
+            if (confirm("هل أنت متأكد تماماً من رغبتك في حذف كافة المشتركين والبدء من الصفر؟ لا يمكن التراجع عن هذا الإجراء!")) {
+                state.subscribers = [];
+                state.transactions = [];
+                saveDatabase();
+                updateStatsAndUI();
+                closeModal('backupModal');
+                showToast('تم مسح كافة البيانات بنجاح');
+            }
+        }
+
+        function formatCurrency(val, includeSymbol = true) {
+            const formatted = Math.round(val || 0).toLocaleString('en-US');
+            return includeSymbol ? `${formatted} ${state.settings.currency}` : formatted;
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function showToast(message) {
+            const existing = document.getElementById('toastNotification');
+            if (existing) existing.remove();
+
+            const toast = document.createElement('div');
+            toast.id = 'toastNotification';
+            toast.className = 'fixed bottom-5 left-5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 z-50 transition transform translate-y-0';
+            toast.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 text-base"></i><span>${escapeHtml(message)}</span>`;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
