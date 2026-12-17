@@ -82,12 +82,12 @@
         <div class="bg-white rounded-2xl p-6 shadow-md border border-slate-200 space-y-4">
             <label class="block text-sm font-bold text-slate-700">
                 <i class="fa-solid fa-mobile-screen-button text-brand-600 ml-1.5"></i>
-                أدخل رقم الهاتف أو اسم المشترك:
+                أدخل رقم هاتفك الكامل:
             </label>
             
             <form onsubmit="searchSubscriber(event)" class="flex flex-col sm:flex-row gap-2">
                 <div class="relative flex-grow">
-                    <input type="text" id="custSearchInput" required placeholder="مثال: 07701234567 أو أحمد..." 
+                    <input type="text" id="custSearchInput" required placeholder="رقم هاتفك الكامل، مثال: 07701234567" 
                         class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base text-slate-800 placeholder-slate-400 focus:outline-none focus:border-brand-500 focus:bg-white transition">
                 </div>
                 <button type="submit" class="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2">
@@ -95,7 +95,7 @@
                     <span>استعلام</span>
                 </button>
             </form>
-            <p class="text-[11px] text-slate-400">ملاحظة: يمكنك إدخال رقم الهاتف بصيغة 077... أو بالاسم المسجل في كشف المولدة.</p>
+            <p class="text-[11px] text-slate-400">ملاحظة: أدخل رقم الهاتف الكامل كما هو مسجل لدى مسؤول المولدة، حفاظاً على خصوصية حسابك.</p>
         </div>
 
         <!-- Search Result: Not Found -->
@@ -103,7 +103,7 @@
             <div class="w-14 h-14 bg-amber-50 text-amber-500 rounded-full flex items-center justify-center mx-auto text-2xl">
                 <i class="fa-solid fa-circle-exclamation"></i>
             </div>
-            <h3 class="text-base font-bold text-slate-800">لم يتم العثور على أي اشتراك بهذا الرقم أو الاسم</h3>
+            <h3 class="text-base font-bold text-slate-800">لم يتم العثور على أي اشتراك بهذا الرقم</h3>
             <p class="text-xs text-slate-500 max-w-sm mx-auto">يرجى التأكد من كتابة رقم الهاتف بشكل صحيح كما هو مسجل لدى مسؤول المولدة أو التواصل معه للتحديث.</p>
             <div class="pt-2">
                 <a id="contactOwnerBtn" href="#" class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold hover:bg-emerald-100 transition">
@@ -237,12 +237,9 @@
 
 
         window.CloudHooks = {
-            getState: () => state,
-            applyCloudState: (newState) => {
-                state = newState;
-                localStorage.setItem(DB_KEY, JSON.stringify(state));
+            applyPublicSettings: (pub) => {
+                state.settings = { ...state.settings, ...pub };
                 applySettings();
-                checkUrlQueryParams();
             }
         };
 
@@ -294,21 +291,36 @@
             executeSearch(query);
         }
 
-        function executeSearch(query) {
+        async function executeSearch(query) {
+            const digits = query.replace(/[^0-9]/g, '');
+            // عند تفعيل السحابة: بحث برقم الهاتف الكامل فقط، وثيقة واحدة،
+            // دون تنزيل بيانات بقية المشتركين إلى جهاز الزبون
+            if (window.CloudConfigured && window.CloudLookup) {
+                try {
+                    const found = await window.CloudLookup(digits);
+                    if (found && found.sub) {
+                        if (found.settings) state.settings = { ...state.settings, ...found.settings };
+                        applySettings();
+                        const subTx = (found.transactions || []).sort((a, b) => new Date(b.date) - new Date(a.date));
+                        displayCustomerData(found.sub, subTx);
+                        return;
+                    }
+                } catch (e) { console.error('Cloud lookup error', e); }
+                document.getElementById('subscriberResultCard').classList.add('hidden');
+                document.getElementById('notFoundBox').classList.remove('hidden');
+                return;
+            }
             const cleanQuery = query.toLowerCase().replace(/[^0-9a-zA-Z\u0600-\u06FF]/g, '');
-            
             const sub = state.subscribers.find(s => {
                 const subPhone = (s.phone || '').replace(/[^0-9]/g, '');
                 const subName = (s.name || '').toLowerCase();
                 return (subPhone && subPhone.includes(cleanQuery)) || subName.includes(query.toLowerCase());
             });
-
             if (!sub) {
                 document.getElementById('subscriberResultCard').classList.add('hidden');
                 document.getElementById('notFoundBox').classList.remove('hidden');
                 return;
             }
-
             const subTx = state.transactions.filter(t => t.subId === sub.id).sort((a, b) => new Date(b.date) - new Date(a.date));
             displayCustomerData(sub, subTx);
         }

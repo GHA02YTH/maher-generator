@@ -783,9 +783,12 @@
 
         // جسر المزامنة السحابية
         window.CloudHooks = {
+            isAdmin: true,
             getState: () => state,
             applyCloudState: (newState) => {
+                const localPin = state.settings?.adminPin;
                 state = newState;
+                if (localPin) state.settings.adminPin = localPin;
                 localStorage.setItem(DB_KEY, JSON.stringify(state));
                 applySettingsToUI();
                 updateStatsAndUI();
